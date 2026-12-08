@@ -84,6 +84,9 @@ class Memo(Base):
     title = Column(String(100))
     content = Column(String(1000))
     # TODO: user_id 외래 키, nullable=False, relationship 추가
+    user_id = Column(Integer, ForeignKey("users.id"))  
+    title = Column(String(100), False)
+    user = relationship("User") 
 
 
 class MemoCreate(BaseModel):
@@ -126,8 +129,16 @@ def get_db():
 # ---------------------------------------------------------------
 def get_current_user(request: Request, db: Session = Depends(get_db)) -> User:
     # ===== TODO: 이 부분을 완성하세요 (위 설명의 순서를 따라가세요) =====
-    raise NotImplementedError("STEP 2: 세션의 username 으로 User 를 찾아 return")
+    # raise NotImplementedError("STEP 2: 세션의 username 으로 User 를 찾아 return")
+    username = request.session.get("username")
+    if username is None :
+        raise HTTPException(401, "Not authorized")
 
+    user = db.query(User).filter(User.username == username).first()
+    if user is None :
+        raise HTTPException(404, "User not found")
+    return user
+    
 
 # 회원가입 · 로그인 · 로그아웃 (LAB 2 와 동일)
 @app.post("/signup")
@@ -165,8 +176,9 @@ async def logout(request: Request):
 def create_memo(memo: MemoCreate, user: User = Depends(get_current_user),
                 db: Session = Depends(get_db)):
     # ===== TODO: 이 부분을 완성하세요 (위 설명의 순서를 따라가세요) =====
-    raise NotImplementedError("STEP 3: user_id 를 넣어 메모 저장")
-
+    # raise NotImplementedError("STEP 3: user_id 를 넣어 메모 저장")
+    user: User = Depends(get_current_user) 
+    Memo(user_id=user.id, title=user.title, content=user.content) 
 
 # ---------------------------------------------------------------
 # [STEP 4] 내 메모 목록 → HTML 페이지
@@ -178,7 +190,9 @@ def create_memo(memo: MemoCreate, user: User = Depends(get_current_user),
 def list_memos(request: Request, user: User = Depends(get_current_user),
                db: Session = Depends(get_db)):
     # ===== TODO: 이 부분을 완성하세요 (위 설명의 순서를 따라가세요) =====
-    raise NotImplementedError("STEP 4: 내 메모만 조회해서 memos.html 로 렌더링")
+    # raise NotImplementedError("STEP 4: 내 메모만 조회해서 memos.html 로 렌더링")
+    memos = db.query(Memo).filter(Memo.user_id == user.id).all()
+    return templates.TemplateResponse(request, "memos.html", {"memos": memos})
 
 
 # ---------------------------------------------------------------
@@ -190,7 +204,8 @@ def list_memos(request: Request, user: User = Depends(get_current_user),
 def update_memo(memo_id: int, memo: MemoUpdate, user: User = Depends(get_current_user),
                 db: Session = Depends(get_db)):
     # ===== TODO: 이 부분을 완성하세요 (위 설명의 순서를 따라가세요) =====
-    raise NotImplementedError("STEP 5: 내 메모에서 찾아 수정")
+    # raise NotImplementedError("STEP 5: 내 메모에서 찾아 수정")
+    db.query(Memo).filter(Memo.id == memo_id, Memo.user_id == user.id).first()
 
 
 @app.delete("/memos/{memo_id}")
